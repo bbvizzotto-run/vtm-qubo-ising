@@ -1,0 +1,13 @@
+name: Build modified VTM-24.0 tree
+on: [push, pull_request]
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Selector unit test
+        run: cmake -S qubo-repro/tests -B qubo-repro/tests/build && cmake --build qubo-repro/tests/build -j2 && ./qubo-repro/tests/build/test_qubo_subset
+      - name: Configure VTM
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+      - name: Build VTM
+        run: cmake --build build --config Release -j2

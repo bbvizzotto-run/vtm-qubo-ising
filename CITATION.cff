@@ -1,0 +1,9 @@
+cff-version: 1.2.0
+message: "Please cite the associated article when using this software."
+title: "Real-Time QUBO-Guided Candidate Subset Selection for VTM-24.0"
+type: software
+authors:
+  - family-names: Vizzotto
+    given-names: Bruno B.
+version: 0.1.0
+date-released: 2026-07-27

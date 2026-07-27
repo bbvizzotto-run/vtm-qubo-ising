@@ -1,0 +1,6 @@
+VTM-24.0-QUBO/
+results/
+**/build/
+*.bin
+*.yuv
+*.log

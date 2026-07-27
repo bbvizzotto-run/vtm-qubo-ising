@@ -1,0 +1,15 @@
+name: Build VTM-24.0 QUBO overlay
+on: [push, pull_request]
+jobs:
+  selector-unit-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cmake -S tests -B tests/build && cmake --build tests/build -j2
+      - run: ./tests/build/test_qubo_subset
+  vtm-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/bootstrap_vtm24.sh
+      - run: ./scripts/build_release.sh

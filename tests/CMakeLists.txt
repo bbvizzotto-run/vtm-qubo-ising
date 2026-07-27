@@ -1,0 +1,5 @@
+cmake_minimum_required(VERSION 3.16)
+project(QuboSubsetSelectorTest LANGUAGES CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_executable(test_qubo_subset test_qubo_subset.cpp ../overlay/source/Lib/EncoderLib/QuboSubsetSelector.cpp)
+target_include_directories(test_qubo_subset PRIVATE ../overlay/source/Lib/EncoderLib)

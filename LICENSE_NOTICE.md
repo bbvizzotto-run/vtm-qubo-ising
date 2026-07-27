@@ -1,0 +1,1 @@
+The overlay code in this package is provided for research and reproducibility. The bootstrapped VTM source remains governed by the license notices included in the official VTM distribution. Do not remove upstream copyright or license headers.

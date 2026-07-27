@@ -1,0 +1,1 @@
+`apply_overlay.py` is the authoritative, anchor-checked patch operation. It adds the selector include and inserts the invocation immediately before `int numNonISPModes = ...`; the two new C++ files are then copied into EncoderLib. EncoderLib uses CMake globbing, so no CMake file edit is required.

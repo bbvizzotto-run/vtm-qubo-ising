@@ -1,0 +1,9 @@
+Upstream project: JVET VVCSoftware_VTM
+Pinned tag: VTM-24.0
+Pinned commit: ca331de230f27e0489df9d2fa6c006e2dcd2ed89
+Release date: 2026-04-08
+Official project: https://vcgit.hhi.fraunhofer.de/jvet/VVCSoftware_VTM
+Official archive used by bootstrap scripts:
+https://vcgit.hhi.fraunhofer.de/jvet/VVCSoftware_VTM/-/archive/VTM-24.0/VVCSoftware_VTM-VTM-24.0.zip
+Fallback mirror containing the same pinned commit:
+https://github.com/ruslahnq/vtm-vvc-clone/archive/ca331de230f27e0489df9d2fa6c006e2dcd2ed89.zip
