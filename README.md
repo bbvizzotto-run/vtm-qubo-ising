@@ -1,137 +1,91 @@
-# Real-Time QUBO-Guided Candidate-Subset Selection for VTM-24.0
+# VTM-QUBO-Ising: Real-Time Candidate-Subset Selection for VTM-24.0
 
-GitHub-ready reproducibility package for a JRTIP-oriented study of fixed-budget luma intra-mode candidate selection before full rate-distortion optimization (RDO).
+This repository provides a framework for integrating and evaluating a **QUBO-guided candidate-subset selector** within the **Versatile Video Coding (VVC)** reference software (**VTM-24.0**). The selector optimizes the luma intra-mode decision process by reducing the number of candidates evaluated in the full rate-distortion optimization (RDO) loop based on a fixed-budget combinatorial formulation.
 
-## What this ZIP contains
+## Overview
 
-The archive contains the complete modification layer, source patcher, component tests, experiment scripts, documentation, CI workflows, and a pinned bootstrapper for the official JVET VTM-24.0 tag (`ca331de2`). The upstream VTM source is materialized locally by the bootstrapper so that provenance is explicit and future upstream changes cannot silently enter the experiment.
+The core contribution is a C++ implementation that intercepts VTM's regular candidate list after rough-mode decision (RMD) but before the final RDO stage. It supports multiple selection strategies, including:
+- **Top-L**: Deterministic selection of the best candidates by proxy cost.
+- **Greedy**: Fast heuristic for relevance and diversity.
+- **Exact Enumeration**: Optimal subset selection for small candidate pools.
+- **Simulated Annealing**: A real-time oriented Ising solver for fixed-cardinality optimization.
 
-After bootstrap, the generated `VTM-24.0-QUBO/` directory is a complete modified VTM source tree. It also contains `qubo-repro/` with the scripts and documentation, plus a root GitHub Actions workflow. That generated directory can be initialized and pushed as its own GitHub repository.
+## Repository Structure
 
-## 1. Materialize the complete modified VTM tree
+- `overlay/`: C++ source code for the `QuboSubsetSelector` and its integration hooks.
+- `scripts/`: Tools for bootstrapping VTM, building the project, and running experiments.
+- `docs/`: Technical notes on implementation, experiment stages, and validation.
+- `tests/`: Standalone unit tests for the selector component.
+- `experiments/`: Configuration templates for encoder sweeps.
 
-### Windows PowerShell
+## Getting Started
 
+### 1. Materialize the Modified VTM Source Tree
+
+This repository contains the modification layer. To create a complete VTM-24.0 source tree with the integrated selector, run the bootstrap script:
+
+#### Linux
+```bash
+chmod +x scripts/*.sh
+./scripts/bootstrap_vtm24.sh
+```
+
+#### Windows (PowerShell)
 ```powershell
 Set-ExecutionPolicy -Scope Process Bypass
 .\scripts\bootstrap_vtm24.ps1
 ```
 
-### Linux
+The script will download the official VTM-24.0 tag (`ca331de2`) and apply the `overlay` patches. The resulting tree will be in `VTM-24.0-QUBO/`.
 
-```bash
-./scripts/bootstrap_vtm24.sh
-```
+### 2. Build the Encoder
 
-The resulting full source tree is `VTM-24.0-QUBO/`.
-
-To materialize and immediately package the complete modified source tree, run:
-
-```bash
-./scripts/materialize_and_zip.sh
-```
-
-or on Windows:
-
-```powershell
-.\scripts\materialize_and_zip.ps1
-```
-
-This creates `VTM-24.0-QUBO-full-source.zip`. A Portuguese quick-start guide is available in `README_PTBR.md`.
-
-To publish the materialized tree:
-
-```bash
-cd VTM-24.0-QUBO
-git init
-git add .
-git commit -m "Add real-time QUBO candidate-subset selector to VTM-24.0"
-```
-
-Then create an empty GitHub repository and add its remote normally.
-
-## 2. Build
-
-From the kit directory:
+You can build the modified VTM using the provided scripts:
 
 ```bash
 ./scripts/build_release.sh
 ```
 
-or on Windows:
+### 3. Usage and Validation
 
-```powershell
-.\scripts\build_release.ps1
-```
-
-The same scripts also work from `VTM-24.0-QUBO/qubo-repro/`, where they automatically detect the parent VTM tree.
-
-## 3. Stage 0: audit the real candidate lists
-
-Run this before choosing final `K_max` and `L` values. Audit mode logs the list but does not prune it.
+#### Stage 0: Candidate-List Audit
+Before enabling pruning, run an audit to characterize the encoder's behavior (list sizes, proxy cost availability, and instrumentation overhead):
 
 ```bash
-./scripts/run_list_audit.sh INPUT.yuv 1920 1080 50 32 32
+./scripts/run_list_audit.sh INPUT.yuv WIDTH HEIGHT FPS FRAMES QP
 python3 scripts/summarize_cu_latency.py results/audit/*.csv -o results/audit/summary.csv
 ```
 
-PowerShell:
-
-```powershell
-.\scripts\run_list_audit.ps1 -InputYuv INPUT.yuv -Width 1920 -Height 1080 -Fps 50 -Frames 32 -QP 32
-python scripts\summarize_cu_latency.py results\audit\*.csv -o results\audit\summary.csv
-```
-
-## 4. Model encoding run
+#### Running Experiments
+Enable the selector via environment variables:
 
 ```bash
-./scripts/run_ai_example.sh INPUT.yuv 1920 1080 50 32 32
+export VTM_QUBO_ENABLE=1
+export VTM_QUBO_SOLVER=anneal
+export VTM_QUBO_L=3
+export VTM_QUBO_K=8
+./scripts/run_ai_example.sh INPUT.yuv WIDTH HEIGHT FPS FRAMES QP
 ```
 
-Default experimental values are `K_max=8`, `L=3`, `eta=0.15`, `sigma=8`, and a 200-us declared selector budget. Override them through the environment variables listed below.
+## Runtime Configuration
 
-## 5. CTC sweep
+The selector behavior is controlled by environment variables:
+- `VTM_QUBO_ENABLE`: Enable/disable the selector (`0` or `1`).
+- `VTM_QUBO_AUDIT_ONLY`: Log list statistics without pruning (`0` or `1`).
+- `VTM_QUBO_SOLVER`: Selection strategy (`topl`, `greedy`, `exact`, `anneal`).
+- `VTM_QUBO_K`: Maximum size of the eligible candidate pool.
+- `VTM_QUBO_L`: Target total size for the final RDO list.
+- `VTM_QUBO_ETA`: Weight for the redundancy penalty in the QUBO objective.
+- `VTM_QUBO_SIGMA`: Scaling factor for angular similarity.
+- `VTM_QUBO_BUDGET_US`: Time budget in microseconds for the solver.
 
-Edit `experiments/example_sequences.json`, then run:
+## External Validation
 
-```bash
-python3 scripts/run_ctc_sweep.py experiments/example_sequences.json --vtm-root VTM-24.0-QUBO
-python3 scripts/summarize_cu_latency.py results/ctc/*_cu.csv -o results/ctc/cu_latency_summary.csv
-```
+To verify the integration independently:
+1. Run `tests/build/test_qubo_subset` to validate the C++ selector logic.
+2. Compare the bitstream of `VTM_QUBO_ENABLE=0` against the baseline VTM-24.0 to ensure no regression in the default path.
+3. Use the audit mode to verify that the instrumentation does not affect the encoding results.
 
-## Solver configurations
+## License
 
-- `baseline`: selector disabled.
-- `topl`: lowest-cost eligible candidates under the same retained-list budget.
-- `greedy`: greedy minimization of relevance plus redundancy.
-- `exact`: anchored exhaustive subset search for tractable instances.
-- `anneal`: deterministic fixed-cardinality simulated annealing.
-- `audit-only`: logging without list modification.
-
-## Runtime configuration
-
-- `VTM_QUBO_ENABLE` (`0` or `1`)
-- `VTM_QUBO_AUDIT_ONLY` (`0` or `1`)
-- `VTM_QUBO_SOLVER` (`topl`, `greedy`, `exact`, `anneal`)
-- `VTM_QUBO_K`: maximum optimized eligible-list size
-- `VTM_QUBO_L`: target total regular-list size, including mandatory entries
-- `VTM_QUBO_ETA`: redundancy weight
-- `VTM_QUBO_SIGMA`: angular-similarity scale
-- `VTM_QUBO_BUDGET_US`: declared per-call selector budget in microseconds
-- `VTM_QUBO_SEED`: deterministic seed
-- `VTM_QUBO_ANCHOR` (`0` or `1`)
-- `VTM_QUBO_LOG`: optional per-call CSV path
-
-## Standalone component test
-
-```bash
-cmake -S tests -B tests/build
-cmake --build tests/build
-./tests/build/test_qubo_subset
-```
-
-## Publication measurements
-
-For JRTIP, report complete-encoder time and intra-search time together with selector mean/P50/P95/P99/max latency, measured deadline violations, fallback and incomplete rates, candidate-evaluation reduction, oracle-mode retention, BD-Rate/BD-PSNR, and optional RAPL energy. Energy is a secondary measured outcome in this cycle, not a QUBO coefficient.
-
-See `docs/EXPERIMENT_STAGES.md`, `docs/IMPLEMENTATION_NOTES.md`, and `docs/VALIDATION_STATUS.md` before running the full campaign.
+This project is intended for research and evaluation. Please refer to `LICENSE_NOTICE.md` and the original VTM license for terms of use.
